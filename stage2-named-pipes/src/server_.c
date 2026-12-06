@@ -86,7 +86,7 @@ if(child_main < 0){
 }
 
 if (child_main == 0){
-    char* arg_list_main[]= {"/usr/bin/konsole", "-e", "/home/yaz/Downloads/ARP_Drone_obs edited/bin/main", NULL };
+    char* arg_list_main[]= {"/usr/bin/konsole", "-e", "./bin/main", NULL };
     execvp("/usr/bin/konsole", arg_list_main);
     return 0;
 }
@@ -100,7 +100,7 @@ if (child_motion < 0){
     return -1;
 }
 if (child_motion == 0){
-    char* arg_list_motion[]= {"/usr/bin/konsole", "-e","/home/yaz/Downloads/ARP_Drone_obs edited/bin/motion", NULL };
+    char* arg_list_motion[]= {"/usr/bin/konsole", "-e","./bin/motion", NULL };
     execvp("/usr/bin/konsole", arg_list_motion);
     return 0;
 }
@@ -114,7 +114,7 @@ if (child_obstacle < 0){
     return -1;
 }
 if ( child_obstacle == 0){
-    char* arg_list_obstacle[]= {"/usr/bin/konsole", "-e","/home/yaz/Downloads/ARP_Drone_obs edited/bin/obstacles", NULL };
+    char* arg_list_obstacle[]= {"/usr/bin/konsole", "-e","./bin/obstacles", NULL };
     execvp("/usr/bin/konsole", arg_list_obstacle);
     return 0;
 }
@@ -128,7 +128,7 @@ if (child_target_numbers < 0){
     return -1;
 }
 if ( child_target_numbers == 0){
-    char* arg_list_target_numbers[]= {"/usr/bin/konsole", "-e","/home/yaz/Downloads/ARP_Drone_obs edited/bin/target_numbers", NULL };
+    char* arg_list_target_numbers[]= {"/usr/bin/konsole", "-e","./bin/target_numbers", NULL };
     execvp("/usr/bin/konsole", arg_list_target_numbers);
     return 0;
 }
@@ -142,7 +142,7 @@ if (child_watchdog < 0){
     return -1;
 }
 if ( child_watchdog == 0){
-    char* arg_list_watchdog[]= {"/usr/bin/konsole", "-e","/home/yaz/Downloads/ARP_Drone_obs edited/bin/watchdog", NULL };
+    char* arg_list_watchdog[]= {"/usr/bin/konsole", "-e","./bin/watchdog", NULL };
     execvp("/usr/bin/konsole", arg_list_watchdog);
     return 0;
 }
