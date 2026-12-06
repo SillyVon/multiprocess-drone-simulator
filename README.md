@@ -4,10 +4,6 @@ A drone simulator written in **C for Linux**, built as a set of cooperating proc
 
 Developed during the Advanced and Robot Programming course at the University of Genoa (2023).
 
-<!-- Add a screenshot or a short GIF of the terminal UI here, for example:
-![Simulator UI](docs/demo.gif)
--->
-
 ## What it does
 
 - A drone is modelled as a 2-DOF point with mass and viscous friction, controlled from the keyboard in 8 directions.
