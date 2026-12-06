@@ -1,274 +1,85 @@
+# Stage 1: Shared Memory and Semaphores
 
-# ARP ASSIGNMENT I
-The Drone Operation Interactive Simulator is a C-based software application designed to provide a realistic simulation of drone operation in a 2-degree-of-freedom environment. Users can control the drone using keyboard inputs, experiencing dynamic movements with mass and viscous resistance.
+The first stage of the [Multiprocess Drone Simulator](../README.md). A drone is controlled from the keyboard in a terminal interface, while a server process and a watchdog process supervise the system. The processes exchange the drone process's PID through **POSIX shared memory**, synchronised with **named semaphores**, and the watchdog checks that the drone process is alive using **signals**.
 
-## Dependencies
+## Processes
 
-This project utilizes the following libraries:
+| Process | Source | Role |
+|---|---|---|
+| Server | `src/server.c` | Creates the shared memory and the semaphores, launches the drone UI in a new terminal with `fork` and `exec`, writes the child's PID to shared memory, waits for it to finish and cleans up |
+| Drone UI | `src/main.c` | `ncurses` interface, keyboard input, drone dynamics, position and force logging |
+| Watchdog | `src/watchdog.c` | Reads the PID from shared memory and periodically sends it a signal. If the signal fails, it kills the monitored process and logs the event |
 
-### Standard C Libraries
+## How the processes communicate
 
-- `stdio.h`
-- `stdlib.h`
-- `sys/types.h`
-- `unistd.h`
-- `sys/wait.h`
-- ...
+1. The server creates the shared memory object (`shm_open`, `mmap`) and two named semaphores (`sem_open`).
+2. After forking the drone UI, the server writes the PID into shared memory and posts the second semaphore.
+3. The watchdog waits on that semaphore, reads the PID, and posts the first one to tell the server it has finished reading (a writer/reader handshake).
+4. Every 5 seconds the watchdog sends `SIGUSR1` to the PID. If the process no longer exists, the watchdog sends `SIGKILL`, logs the failure and exits.
 
-### POSIX Libraries
+## Drone model
 
-- `sys/mman.h`
-- `fcntl.h`
-- `semaphore.h`
-- `time.h`
-- ...
+The drone is a point with two degrees of freedom, mass `M` and viscous friction `K`. Each key press adds or removes a unit force on the X or Y axis, and the position is updated every 100 ms with a discrete-time (Euler) integration of the mass-damper equation. The drone is kept inside the limits of the window.
 
-### Third-Party Libraries
+## Controls
 
--`ncurses.h`: Used for handling terminal input and output in a more advanced manner.
-#### ncurses installation 
+| Key | Action |
+|---|---|
+| `E` | North |
+| `C` | South |
+| `S` | West |
+| `F` | East |
+| `R` | North-east |
+| `W` | North-west |
+| `X` | South-west |
+| `V` | South-east |
+| `D` | Stop the drone |
+| `Z` | Reset the drone to the start |
+| `Q` | Quit |
 
-```console 
-sudo apt-get install libncurses-dev
+Pressing a direction key again increases the force in that direction.
 
-```
-Please ensure that you have the necessary versions of these libraries installed on your system before attempting to compile and run the project.
-## Key Features
+## Requirements
 
-Controls:
+- Linux
+- `gcc` and `make`
+- `ncurses` development package: `sudo apt-get install libncurses-dev`
+- `konsole` (the server opens the drone UI in a new Konsole window; change the path in `src/server.c` to use another terminal)
 
-Use the following keys for navigation:
-- W: Move North
-- E: Move Northeast
-- R: Move Northwest
-- S: Move South
-- D: Move East
-- F: Move West
-- X: Move Southwest
-- C: Move Southeast
+## Build and run
 
-Additional controls:
-- Q: Quit the program
-- Z: Reset the drone
-- D: Stop the drone
+From this folder:
 
-Drone Control: Navigate the drone in 8 directions, adjust velocity, stop, reset, suspend, and quit the simulation.
-
-Realistic Dynamics: Modelled as a 2-degree-of-freedom dot with mass and viscous resistance for authentic movement.
-
-Software Architecture: Includes a server managing a blackboard with the world map's geometrical state, facilitating interaction with targets and obstacles.
-
-Configuration: All parameters, including drone characteristics, are stored in a configurable file, allowing real-time adjustments.
-
-Inspection Window and Logging: A small window provides real-time insights. Values can be logged for further analysis.
-
-Watchdog Process: Monitors system activity, sending notifications and stopping the system if no computation is detected within a configurable time.
-## Installation
-
-Ensure that you have the required dependencies installed on your system (details in the Dependencies section).
-
-### Clone the repository
-```console
-git clone https://github.com/SillyVon/ARP-Assignment-I.git
-```
-### Navigate to the project directory
-```console
-cd your-repository
-```
-
-## System Components
-This section provides a brief overview of the active components in the project, including their functionalities, the primitives they use, and the algorithms implemented.
-
-### Server Component
-
-#### Functionality:
-
-Forking a Process:
-The spawn function is used to fork a child process, and if successful, the child process executes a specified program using execvp.
-The main function forks a process that opens a new terminal (konsole) and runs the main program.
-
-Logging:
-he server logs information to a file (Logs/server_log.txt) about the forking process and writes timestamps along with relevant messages.
-
-Shared Memory:
-Shared memory is created using shm_open to store process IDs (PIDs) of forked processes.
-The server maps the shared memory using mmap to obtain a pointer (pid_list) for reading and writing PIDs.
-
-Semaphores:
-Two semaphores (sem_id1 and sem_id2) are created using sem_open to synchronize access to the shared memory.
-sem_id1 is initialized to 1, and sem_id2 is initialized to 0.
-
-Process Management:
-the server forks a child process to run the main program and waits for it to finish using waitpid.
-
-Clean-up:
-Shared memory and semaphores are cleaned up after the processes have finished executing.
-
-Primitives Used:
-
-Forking:
-fork() is used to create a new process.
-
-Shared Memory:
-shm_open, mmap, munmap, and shm_unlink functions are used for shared memory management.
-
-Semaphores:
-sem_open, sem_init, sem_wait, sem_post, and sem_close functions are used for semaphore management.
-
-#### Algorithms:
-
-No specific algorithms are implemented in this code; it mainly involves process forking, shared memory handling, semaphore usage, and logging.
-
-#### Additional Notes:
-
-The server uses a file (Logs/server_log.txt) for logging activities.
-It opens a new terminal using konsole to run the main program.
-
-### Main Component
-
-#### Functionality:
-
-Initialization:
-The init_console_ui function initializes the ncurses-based console user interface, including creating buttons and initializing the drone's field.
-
-User Input and Direction Tracking:
-The program listens for user keyboard input in a non-blocking mode (getch()).
-The direction_tracker function interprets the user input and determines the motion direction for the drone.
-
-Drone Motion Control:
-The program uses a switch-case structure to control the drone's motion based on the specified direction.
-Forces on the X and Y axes are updated according to the selected motion direction.
-
-Euler's method is applied for position calculation based on the forces and previous positions.
-
-User Interface Update:
-The update_console_ui function redraws the console UI, including the drone's position, buttons, and messages.
-The draw_drone_at function is responsible for drawing the drone within the structure.
-
-check_ee_within_limits function ensures that the drone stays within specified limits.
-
-Logging:
-The program logs the drone's position and forces in a log file (Logs/main_log.txt) with timestamps.
-
-Button Handling:
-The program defines and handles buttons for stopping the drone (Z), resetting the program (D),and quitting the program (Q).
-
-Primitives Used:
-
-ncurses Library:
-Functions from the ncurses library, such as initscr, cbreak, noecho, nodelay, curs_set, keypad, init_pair, newwin, wbkgd, wmove, waddch, delwin, erase, and refresh are used for console-based user interface management.
-
-C Standard Libraries:
-Standard C libraries like stdio.h, string.h, unistd.h, math.h, and stdlib.h are used.
-
-#### Algorithms:
-
-Euler's Method:
-Euler's method is used for position calculation based on the forces acting on the drone in the update_console_ui function.
-
-#### Additional Notes:
-
-The program uses a file (Logs/main_log.txt) for logging activities.
-The drone's position is visually represented in the console using ncurses.
-The program continuously listens for user input in a non-blocking manner.
-Buttons (Z, D, Q) provide control over the drone's behavior.
-
-### Watchdog Component
-#### Functionality:
-
-Shared Memory and Semaphores Initialization:
-Opens shared memory (SHM_ID) and semaphores (SEM_PATH_1 and SEM_PATH_2) created by the server.
-
-Waiting for Master to Write:
-Uses sem_wait on sem_id_2 to wait for the server (Master) to write data to the shared memory.
-
-Reading PIDs from Shared Memory:
-Maps the shared memory into the address space for PIDs using mmap.
-Displays the received PIDs and restarts the server process by signaling (SIGUSR1) it.
-
-Watchdog Loop:
-Periodically checks the status of the target processes (PIDs received from the server).
-Sends a SIGUSR1 signal to each target process to check if it is responsive.
-
-Logging:
-Logs the status of the target processes, successful signals, and any unresponsive processes to a log file (Logs/watchdog_log.txt).
-If a process is not responding, it sends a SIGKILL signal to terminate all processes and logs the event.
-
-Cleanup:
-Unmaps the shared memory for PIDs and unlinks the shared memory object.
-Closes semaphores (sem_id1 and sem_id2).
-
-Primitives Used:
-
-POSIX Shared Memory:
-Functions like shm_open, mmap, munmap, and shm_unlink are used for managing shared memory.
-
-POSIX Semaphores:
-Functions like sem_open, sem_wait, sem_post, and sem_close are used for semaphore management.
-
-System Calls:
-System calls like kill are used to send signals to processes.
-
-#### Algorithms:
-
-Watchdog Monitoring:
-The watchdog periodically checks the status of target processes by sending a SIGUSR1 signal.
-If a process does not respond, it sends a SIGKILL signal to terminate all processes.
-
-#### Additional Notes:
-
-The program opens existing shared memory and semaphores created by the server.
-The watchdog periodically checks the responsiveness of the target processes and logs the status.
-If any target process is unresponsive, it terminates all processes and logs the event.
-
-
-## Quick Architecture Sketch
-
-
-![image](https://github.com/SillyVon/ARP-Assignment-I/assets/132211944/5b03257c-953f-43a4-8d94-31b521acdce2)
-
-
-
-## Getting Started 
-
-To compile and run the project, open a terminal and execute the following command:
-```console
-bash run.sh
-```
-This script compiles the source files (server.c, main.c, and watchdog.c) using GCC with the necessary flags and then executes the compiled server binary.
-
-Using the Makefile
-
-Alternatively, you can use the Makefile located in the root directory of the project. Open a terminal and run the following commands:
-```console
+```bash
 make
-```
-This will compile all source files and generate the corresponding binaries in the bin directory. After compilation, you can run the server using:
-```console
 ./bin/server
 ```
-### Watchdog
 
-This project utilizes a watchdog tool that needs to be run separately after compilation. Follow the steps below to run the watchdog in a dedicated terminal.
-Prerequisites
+The server opens the drone UI in a new terminal window. Then, in **another terminal**, start the watchdog from the same folder:
 
-Ensure that the project is successfully compiled.
-
-#### Running the Watchdog
-
-Open a new terminal window.
-
-Navigate to the directory where the watchdog is located. Use the following command to change the directory:
-```console
-ARP_Drone/bin
-```
-Run the watchdog using the following command:
-```console
+```bash
 ./bin/watchdog
 ```
-This command executes the compiled watchdog program.
 
+Start the server first: the watchdog opens the shared memory and semaphores that the server creates.
 
+`bash run.sh` does the same compilation with `gcc` and then starts the server.
 
+Logs are written to the `Logs/` folder: `server_log.txt`, `main_log.txt` and `watchdog_log.txt`.
 
+## Folder structure
 
+```
+stage1-shared-memory/
+├── include/main.h     # UI, key handling and shared definitions
+├── src/
+│   ├── server.c
+│   ├── main.c
+│   └── watchdog.c
+├── Makefile
+└── run.sh
+```
+
+## Notes
+
+- This stage keeps the data flow inside one process (the drone UI). The following stages split it into several processes: see [stage 2](../stage2-named-pipes) for named pipes and [stage 3](../stage3-tcp-sockets) for TCP sockets.
